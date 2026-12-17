@@ -1,0 +1,17 @@
+; Today's values: every role but decisions holds, raises and is checked.
+(RoleHolds (goal)) (RoleHolds (interface)) (RoleHolds (state)) (RoleHolds (logic))
+(RoleHolds (constraints)) (RoleHolds (cases))
+(RoleRaises (goal)) (RoleRaises (interface)) (RoleRaises (state)) (RoleRaises (logic))
+(RoleRaises (constraints)) (RoleRaises (cases))
+(RoleChecked (goal)) (RoleChecked (interface)) (RoleChecked (state)) (RoleChecked (logic))
+(RoleChecked (constraints)) (RoleChecked (cases))
+(RoleGoverns (constraints))
+; RolePromises: none. ActionWord: none, so no step keeps an obligation yet.
+
+; Temporary, gone in phase 2: today a permission holds, and an assumption is
+; only raised by a committing role.
+(relation ModalityHolds (Modality))
+(ModalityHolds (required)) (ModalityHolds (permitted))
+(relation RoleAssumes (Role))
+(RoleAssumes (goal)) (RoleAssumes (interface)) (RoleAssumes (state)) (RoleAssumes (logic))
+(RoleAssumes (constraints)) (RoleAssumes (cases))

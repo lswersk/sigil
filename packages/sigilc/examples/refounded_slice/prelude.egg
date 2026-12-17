@@ -1,0 +1,62 @@
+; PROTOTYPE, throwaway. The prelude: the one signature every law is written in,
+; the policy data, the provenance row and the strata. Loaded first.
+;
+; Reading guide
+;   Capitalised   a predicate: a fact that is true in this world
+;   (lowercase)   a constant of a closed set, spelt as the vocabulary spells it
+;   because       the only way a law states a conclusion
+
+; --- closed sets --------------------------------------------------------------
+(datatype Role (goal) (interface) (state) (logic) (constraints) (decisions) (cases))
+(datatype Modality (required) (permitted) (assumed))
+(datatype Polarity (must) (must-not))
+(datatype Answer (yes) (no))
+(datatype Word
+  (owns) (provides) (requires) (dependsOn) (excludes) (delegates) (routesThrough)
+  (persistsAt) (authorityFor) (trusts) (invokes) (reads) (writes) (uses)
+  (hasContract) (from) (to) (target) (initialState) (transitionsTo))
+; `required` and `assumed` are also modalities, and constants share one namespace.
+(datatype Trait (trait-required) (trait-exclusive) (trait-assumed) (trait-expected))
+
+; --- the signature ------------------------------------------------------------
+; A predicate is a term of sort Fact, so a law can name the facts it rests on.
+; Stating a term makes it true: never write a predicate a law does not mean to hold.
+(sort Fact)
+
+; given: from the design's structure
+(constructor Component (String) Fact)
+(constructor Tag (String String) Fact)                  ; tag, defining component
+(constructor Step (String String) Fact)                 ; step, its component
+(constructor Graph (String String) Fact)                ; flow graph, its component
+(constructor Facet (String String Role) Fact)           ; facet, its component, its role
+; given: from admitted readings
+(constructor Claim (String String Role String Word String Modality Polarity) Fact)
+(constructor Property (String String Role String Trait Answer) Fact)
+
+; derived
+(constructor Asserted (String Word String) Fact)        ; stated by a claim that holds
+(constructor Holds (String Word String) Fact)           ; asserted, or delegated
+(constructor Reaches (String String) Fact)              ; transitive dependency
+(constructor GovernanceReach (String String) Fact)      ; component, flow graph it can bind
+(constructor Governs (String String) Fact)              ; claim, flow graph
+(constructor Obligation (String String Word String) Fact) ; raising claim, proposition
+(constructor Kept (String) Fact)                        ; raising claim: it raises at most one
+; findings
+(constructor UnmetObligation (String String Word String) Fact)
+
+; --- policy data: what each contract role does (see the role table) ------------
+(relation RoleHolds (Role))
+(relation RoleRaises (Role))
+(relation RoleChecked (Role))
+(relation RoleGoverns (Role))
+(relation RolePromises (Role))
+(relation ActionWord (Word))
+
+; --- provenance ----------------------------------------------------------------
+; conclusion, law, variant, the facts it rests on. One hop; a reader walks it.
+(sort Premises (Vec Fact))
+(relation because (Fact String String Premises))
+
+; --- strata ---------------------------------------------------------------------
+(ruleset closure)
+(ruleset diagnostics)

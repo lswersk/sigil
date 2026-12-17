@@ -1,0 +1,22 @@
+; The absence mechanism, as a lattice: an obligation starts unkept (false) and a
+; Kept fact raises it to true. Two bookkeeping rules per absence that is read.
+(function kept? (String) bool :merge (or old new))
+(rule ((Obligation id s w o)) ((set (kept? id) false))
+      :ruleset closure :name "design/obligation-kept/absence-starts")
+(rule ((Kept id)) ((set (kept? id) true))
+      :ruleset closure :name "design/obligation-kept/absence-ends")
+
+; @law design/unmet-obligation
+; kind:     detection
+; world:    design
+; class:    verdict
+; effect:   Loose
+; stratum:  diagnostics
+; reads-absence: Kept, written by design/obligation-kept
+; meaning:  An obligation the design raises that nothing in the design keeps.
+; axiom:    forall id,s,w,o (Obligation(id,s,w,o) and not Kept(id)
+;             => UnmetObligation(id,s,w,o))
+; variants: (none: one rule)
+(rule ((= owed (Obligation id s w o)) (= false (kept? id)))
+      ((because (UnmetObligation id s w o) "design/unmet-obligation" "" (vec-of owed)))
+      :ruleset diagnostics :name "design/unmet-obligation")

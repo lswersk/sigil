@@ -1,0 +1,3 @@
+; The strata, in order. Plain egglog runs this as it stands; the host walks the
+; same expression so it can stop at a row, time or iteration limit.
+(run-schedule (seq (saturate (run closure)) (saturate (run diagnostics))))

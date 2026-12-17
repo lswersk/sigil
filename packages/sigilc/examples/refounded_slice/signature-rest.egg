@@ -1,0 +1,94 @@
+; PROTOTYPE, throwaway. The rest of the draft signature: what the laws outside
+; this slice need, in all three worlds. Declarations only; egglog checks their
+; shape, and no rule here reads them.
+
+; --- shared closed sets ------------------------------------------------------------
+; One sort for every quantity, because the design states `latencyMs` and the code
+; measures it, and constants share one namespace.
+(datatype Quantity (latencyMs) (durationDays) (leadDays) (spanDays) (cost) (risk))
+(datatype Bound (latencyBudgetMs) (maxDurationDays) (maxLeadDays) (maxSpanDays))
+(datatype ElementKind (function-element) (module-element) (type-element) (state-element) (test-element))
+(relation Caps (Bound Quantity))
+(Caps (latencyBudgetMs) (latencyMs)) (Caps (maxDurationDays) (durationDays))
+(Caps (maxLeadDays) (leadDays)) (Caps (maxSpanDays) (spanDays))
+
+; --- design, given ------------------------------------------------------------------
+(constructor StatesValue (String String Role String Quantity f64) Fact) ; claim, facet, role, entity
+(constructor StatesBound (String String Role String Bound f64) Fact)
+(constructor Guards (String String String) Fact)           ; guard, step, guarded facet
+(constructor DefectiveFlow (String) Fact)                  ; component
+; --- design, derived ----------------------------------------------------------------
+(constructor Prohibition (String String Word String) Fact) ; claim, proposition
+(constructor EffectiveBound (String Bound f64) Fact)       ; entity, bound, number
+(constructor InGraph (String String) Fact)                 ; step, graph
+(constructor Touches (String String) Fact)                 ; step, entity
+(constructor ReachesEnd (String) Fact)                     ; step
+(constructor GuardOwed (String String String) Fact)        ; claim, graph, entity
+(constructor Guarded (String String String) Fact)          ; a GuardOwed some step guards
+; --- design, findings ---------------------------------------------------------------
+(constructor ContradictoryClaims (String String String Word String) Fact) ; claims, proposition
+(constructor ProhibitionBreached (String String Word String) Fact)
+(constructor ProhibitedPermission (String String String Word String) Fact)
+(constructor StepProhibitedAction (String String Word String) Fact)       ; claim, step, word, entity
+(constructor MeasureExceedsBound (String String Bound) Fact)
+(constructor ConflictingMeasure (String String String Quantity) Fact)
+(constructor ConflictingProperty (String String String Trait) Fact)
+(constructor ExclusiveOwnership (String String String) Fact)
+(constructor ExclusiveForeignWrite (String String String) Fact)
+(constructor ComponentForeignWrite (String String String) Fact)
+(constructor UnreachedStep (String String) Fact)
+(constructor UnguardedFlow (String String String) Fact)
+; candidates
+(constructor DuplicateProposition (String String) Fact)
+(constructor SubsumedClaim (String Word String) Fact)
+
+; --- implementation, given: from admitted code readings -----------------------------
+; Component and Tag are given here too. Which names are components, and which
+; component defines a Tag, are the two design facts this world needs.
+(constructor Element (String String ElementKind) Fact)     ; element, file, kind
+(constructor Realizes (String String String) Fact)         ; row, element, design name
+(constructor Act (String String Word String) Fact)         ; row, element, word, design name
+(constructor Measures (String String Quantity f64) Fact)   ; row, element
+; --- implementation, derived ---------------------------------------------------------
+(constructor Member (String String) Fact)                  ; element, component
+(constructor Delivers (String String) Fact)                ; element, tag
+(constructor Actual (String Word String) Fact)             ; component, word, design name
+(constructor DependsInCode (String String) Fact)           ; irreflexive
+(constructor OwnsInCode (String String) Fact)              ; component, or unmapped element; tag
+(constructor Measured (String Quantity f64) Fact)          ; component or tag
+
+; --- comparison, given: exported from D* ----------------------------------------------
+; Asserted, Holds, Prohibition and EffectiveBound above, and:
+(constructor Exclusive (String) Fact)                      ; tag
+(constructor RequiredState (String) Fact)                  ; tag
+; --- comparison, derived ----------------------------------------------------------------
+; No claim id: one obligation per proposition, and its claims are its lineage.
+(constructor RealizationObligation (String Word String) Fact)
+(constructor MeasureObligation (String Bound) Fact)
+(constructor ProvidesInCode (String String) Fact)          ; delivered, or delegated
+; Takes a fact, because what is owed has two shapes: a word or a bound. Typed
+; columns cannot hold both, so one "unanswered" rule needs this indirection.
+(constructor Answered (Fact) Fact)
+; --- comparison, findings ----------------------------------------------------------------
+(constructor UnansweredObligation (Fact) Fact)
+(constructor ProhibitedRelation (String String Word String) Fact)
+(constructor NumericBudget (String Bound) Fact)
+(constructor UndesignedFile (String) Fact)
+(constructor UndesignedElement (String) Fact)
+
+; --- the shared-meaning table --------------------------------------------------------------
+(relation AnsweredBy (Word Word))   ; a held design word, and the code word that answers it
+(relation BreachedBy (Word Word))   ; a prohibited word, and the code word that breaches it
+(relation AnsweredByLaw (Word))     ; answered by a law variant, not word for word
+(relation Shorthand (Word))         ; never reaches comparison: lowered inside the design
+(relation NotCompared (Word))       ; no code counterpart
+
+(AnsweredBy (provides) (provides)) (AnsweredBy (uses) (uses)) (AnsweredBy (invokes) (invokes))
+(AnsweredBy (owns) (owns)) (AnsweredBy (dependsOn) (dependsOn))
+(AnsweredByLaw (requires)) (AnsweredByLaw (delegates)) (Shorthand (excludes))
+(BreachedBy (provides) (provides)) (BreachedBy (uses) (uses)) (BreachedBy (invokes) (invokes))
+(BreachedBy (owns) (owns)) (BreachedBy (dependsOn) (dependsOn))
+(NotCompared (reads)) (NotCompared (writes)) (NotCompared (to)) (NotCompared (routesThrough))
+(NotCompared (persistsAt)) (NotCompared (authorityFor)) (NotCompared (trusts))
+(NotCompared (hasContract)) (NotCompared (from)) (NotCompared (target))
+(NotCompared (initialState)) (NotCompared (transitionsTo))

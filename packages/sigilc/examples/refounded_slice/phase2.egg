@@ -1,0 +1,16 @@
+; The decided values ("What does each design-claims finding in #110 become?").
+(RoleHolds (constraints)) (RoleHolds (interface)) (RoleHolds (state)) (RoleHolds (logic))
+(RoleRaises (goal)) (RoleRaises (constraints)) (RoleRaises (interface)) (RoleRaises (state))
+(RoleRaises (logic))
+(RoleChecked (goal)) (RoleChecked (constraints)) (RoleChecked (interface)) (RoleChecked (state))
+(RoleChecked (logic)) (RoleChecked (cases))
+(RoleGoverns (constraints))
+(RolePromises (goal))
+(ActionWord (provides)) (ActionWord (uses)) (ActionWord (invokes)) (ActionWord (reads))
+(ActionWord (writes))
+
+(relation ModalityHolds (Modality))
+(ModalityHolds (required))
+(relation RoleAssumes (Role))
+(RoleAssumes (goal)) (RoleAssumes (interface)) (RoleAssumes (state)) (RoleAssumes (logic))
+(RoleAssumes (constraints)) (RoleAssumes (decisions)) (RoleAssumes (cases))

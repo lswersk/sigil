@@ -1,0 +1,22 @@
+; The absence mechanism, as a set: collect every kept obligation, then ask
+; whether one is missing from the set. One bookkeeping rule, no default value.
+(sort Ids (Set String))
+(function all-kept () Ids :merge (set-union old new))
+(set (all-kept) (set-empty))
+(rule ((Kept id)) ((set (all-kept) (set-of id)))
+      :ruleset closure :name "design/obligation-kept/absence-collects")
+
+; @law design/unmet-obligation
+; kind:     detection
+; world:    design
+; class:    verdict
+; effect:   Loose
+; stratum:  diagnostics
+; reads-absence: Kept, written by design/obligation-kept
+; meaning:  An obligation the design raises that nothing in the design keeps.
+; axiom:    forall id,s,w,o (Obligation(id,s,w,o) and not Kept(id)
+;             => UnmetObligation(id,s,w,o))
+; variants: (none: one rule)
+(rule ((= owed (Obligation id s w o)) (= kept (all-kept)) (set-not-contains kept id))
+      ((because (UnmetObligation id s w o) "design/unmet-obligation" "" (vec-of owed)))
+      :ruleset diagnostics :name "design/unmet-obligation")

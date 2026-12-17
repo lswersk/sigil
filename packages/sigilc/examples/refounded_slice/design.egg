@@ -1,0 +1,140 @@
+; PROTOTYPE, throwaway. The design law module, one vertical slice.
+
+; ============================== family: holding ===============================
+
+; @law design/asserted
+; kind:     derivation
+; world:    design
+; stratum:  closure
+; reads-absence: none
+; meaning:  A claim from a holding role states this, so the design holds it.
+; axiom:    forall s,w,o (Asserted(s,w,o) <=> exists id,f,r,m
+;             (Claim(id,f,r,s,w,o,m,must) and RoleHolds(r) and ModalityHolds(m)))
+; variants: (none: one rule)
+(rule ((= claim (Claim id f r s w o m (must))) (RoleHolds r) (ModalityHolds m))
+      ((because (Asserted s w o) "design/asserted" "" (vec-of claim)))
+      :ruleset closure :name "design/asserted")
+
+; @law design/holds
+; kind:     derivation
+; world:    design
+; stratum:  closure
+; reads-absence: none
+; meaning:  What the design holds: what it asserts, and what it provides through a
+;           component it delegates to.
+; axiom:    forall s,w,o (Holds(s,w,o) <=> Asserted(s,w,o)
+;             or (w = provides and exists b (Holds(s,delegates,b) and Holds(b,provides,o))))
+; variants: asserted, delegated
+(rule ((= stated (Asserted s w o)))
+      ((because (Holds s w o) "design/holds" "asserted" (vec-of stated)))
+      :ruleset closure :name "design/holds/asserted")
+(rule ((= hands-over (Holds a (delegates) b)) (= provided (Holds b (provides) c)))
+      ((because (Holds a (provides) c) "design/holds" "delegated" (vec-of hands-over provided)))
+      :ruleset closure :name "design/holds/delegated")
+
+; =============================== family: reach ================================
+
+; @law design/reachable
+; kind:     derivation
+; world:    design
+; stratum:  closure
+; reads-absence: none
+; meaning:  A component depends on another, directly or through others.
+; axiom:    forall a,c (Reaches(a,c) <=> Holds(a,dependsOn,c)
+;             or exists b (Reaches(a,b) and Holds(b,dependsOn,c)))
+; variants: direct, transitive
+(rule ((= depends (Holds a (dependsOn) b)))
+      ((because (Reaches a b) "design/reachable" "direct" (vec-of depends)))
+      :ruleset closure :name "design/reachable/direct")
+(rule ((= so-far (Reaches a b)) (= depends (Holds b (dependsOn) c)))
+      ((because (Reaches a c) "design/reachable" "transitive" (vec-of so-far depends)))
+      :ruleset closure :name "design/reachable/transitive")
+
+; @law design/governance-reach
+; kind:     derivation
+; world:    design
+; stratum:  closure
+; reads-absence: none
+; meaning:  The flows a component's constraints can bind: its own, and those of every
+;           component it depends on.
+; axiom:    forall a,g (GovernanceReach(a,g) <=> Graph(g,a)
+;             or exists c (Reaches(a,c) and Graph(g,c)))
+; variants: own, dependency
+(rule ((= flow (Graph g a)))
+      ((because (GovernanceReach a g) "design/governance-reach" "own" (vec-of flow)))
+      :ruleset closure :name "design/governance-reach/own")
+(rule ((= reach (Reaches a c)) (= flow (Graph g c)))
+      ((because (GovernanceReach a g) "design/governance-reach" "dependency" (vec-of reach flow)))
+      :ruleset closure :name "design/governance-reach/dependency")
+
+; @law design/constraint-governs
+; kind:     derivation
+; world:    design
+; stratum:  closure
+; reads-absence: none
+; meaning:  A claim from a governing role binds every flow in its component's reach.
+; axiom:    forall id,g (Governs(id,g) <=> exists f,r,s,w,o,m,x,a (Claim(id,f,r,s,w,o,m,x)
+;             and RoleGoverns(r) and Facet(f,a,r) and GovernanceReach(a,g)))
+; variants: (none: one rule)
+(rule ((= claim (Claim id f r s w o m x)) (RoleGoverns r) (Facet f a r)
+       (= reach (GovernanceReach a g)))
+      ((because (Governs id g) "design/constraint-governs" "" (vec-of claim reach)))
+      :ruleset closure :name "design/constraint-governs")
+
+; ============================= family: obligation =============================
+
+; @law design/obligation
+; kind:     derivation
+; world:    design
+; stratum:  closure
+; reads-absence: none
+; meaning:  Something the design must keep within itself.
+; axiom:    forall id,s,w,o (Obligation(id,s,w,o) <=>
+;             exists f,r (Claim(id,f,r,s,requires,o,required,must) and RoleRaises(r) and w = provides)
+;             or exists f,r (Claim(id,f,r,s,w,o,assumed,must) and RoleAssumes(r))
+;             or exists f,r,a (Property(id,f,r,s,trait-required,yes) and RoleRaises(r)
+;                              and Tag(s,a) and w = owns and o = s)
+;             or exists f,r (Claim(id,f,r,s,w,o,required,must) and RolePromises(r)
+;                            and not (w = requires) and not (w = excludes)))
+; variants: requires, assumed, required-state, goal
+(rule ((= claim (Claim id f r a (requires) c (required) (must))) (RoleRaises r))
+      ((because (Obligation id a (provides) c) "design/obligation" "requires" (vec-of claim)))
+      :ruleset closure :name "design/obligation/requires")
+(rule ((= claim (Claim id f r s w o (assumed) (must))) (RoleAssumes r))
+      ((because (Obligation id s w o) "design/obligation" "assumed" (vec-of claim)))
+      :ruleset closure :name "design/obligation/assumed")
+(rule ((= marked (Property id f r t (trait-required) (yes))) (RoleRaises r) (= tag (Tag t a)))
+      ((because (Obligation id t (owns) t) "design/obligation" "required-state" (vec-of marked tag)))
+      :ruleset closure :name "design/obligation/required-state")
+(rule ((= claim (Claim id f r s w o (required) (must))) (RolePromises r)
+       (!= w (requires)) (!= w (excludes)))
+      ((because (Obligation id s w o) "design/obligation" "goal" (vec-of claim)))
+      :ruleset closure :name "design/obligation/goal")
+
+; @law design/obligation-kept
+; kind:     derivation
+; world:    design
+; stratum:  closure
+; reads-absence: none
+; meaning:  Something in the design keeps the obligation.
+; axiom:    forall id,s,w,o (Obligation(id,s,w,o) => (Kept(id) <=> Holds(s,w,o)
+;             or (w = provides and exists b (Holds(s,dependsOn,b) and Holds(b,provides,o)))
+;             or (w = owns and s = o and exists a (Holds(a,owns,o)))
+;             or (ActionWord(w) and exists st (Step(st,s) and Holds(st,w,o)))))
+; variants: direct, via-dependency, owner, step
+(rule ((= owed (Obligation id s w o)) (= met (Holds s w o)))
+      ((because (Kept id) "design/obligation-kept" "direct" (vec-of owed met)))
+      :ruleset closure :name "design/obligation-kept/direct")
+(rule ((= owed (Obligation id a (provides) c))
+       (= depends (Holds a (dependsOn) b)) (= met (Holds b (provides) c)))
+      ((because (Kept id) "design/obligation-kept" "via-dependency" (vec-of owed depends met)))
+      :ruleset closure :name "design/obligation-kept/via-dependency")
+(rule ((= owed (Obligation id t (owns) t)) (= met (Holds a (owns) t)))
+      ((because (Kept id) "design/obligation-kept" "owner" (vec-of owed met)))
+      :ruleset closure :name "design/obligation-kept/owner")
+(rule ((= owed (Obligation id a w o)) (ActionWord w) (= step (Step st a)) (= met (Holds st w o)))
+      ((because (Kept id) "design/obligation-kept" "step" (vec-of owed step met)))
+      :ruleset closure :name "design/obligation-kept/step")
+
+; `design/unmet-obligation` reads an absence, so it lives in absence-lattice.egg
+; or absence-set.egg: the same law over the two mechanisms, to compare them.
