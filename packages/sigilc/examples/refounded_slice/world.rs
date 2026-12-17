@@ -285,7 +285,8 @@ impl World {
             .collect()
     }
 
-    pub fn provenance(&self) -> Provenance {
+    /// Every fact and every reason, decoded and unordered.
+    pub fn decode(&self) -> Provenance {
         let mut facts = HashMap::new();
         for predicate in self.predicates.keys() {
             for (id, cells) in self.facts(predicate) {
@@ -296,12 +297,20 @@ impl World {
         self.eg
             .constructor_enodes("because", |row| {
                 let text = |v: Value| self.eg.value_to_base::<egglog::sort::S>(v).0;
-                let premises = self
-                    .eg
-                    .value_to_container::<egglog::sort::VecContainer>(row.children[3])
-                    .expect("a premise vector")
-                    .data
-                    .clone();
+                let premises = match &row.children[3..] {
+                    [vector] => self
+                        .eg
+                        .value_to_container::<egglog::sort::VecContainer>(*vector)
+                        .expect("a premise vector")
+                        .data
+                        .clone(),
+                    // The fixed-column variant cost.rs measures.
+                    columns => columns
+                        .iter()
+                        .copied()
+                        .filter(|id| facts[id].0 != "none")
+                        .collect(),
+                };
                 why.entry(row.children[0]).or_default().push(Reason {
                     law: text(row.children[1]),
                     variant: text(row.children[2]),
@@ -309,6 +318,12 @@ impl World {
                 });
             })
             .expect("because is declared");
+        Provenance { facts, why }
+    }
+
+    /// The same, with each fact's reasons ordered shortest derivation first.
+    pub fn provenance(&self) -> Provenance {
+        let Provenance { facts, mut why } = self.decode();
         // The length of each fact's shortest derivation, so an explanation never
         // goes round a dependency cycle.
         let mut rank: HashMap<Id, usize> = facts

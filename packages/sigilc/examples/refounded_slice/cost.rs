@@ -122,13 +122,26 @@ fn todays_slice(case: &Case) -> (Vec<Command>, f64) {
     (keep, spent)
 }
 
+/// The same laws with three premise columns, padded with `(none)`, for a Vec.
+fn fixed_columns(text: &str) -> String {
+    let vector = regex::Regex::new(r"\(vec-of ([^()]*)\)").unwrap();
+    vector
+        .replace_all(text, |c: &regex::Captures| {
+            let mut premises: Vec<&str> = c[1].split(' ').collect();
+            assert!(premises.len() <= 3);
+            premises.resize(3, "(none)");
+            premises.join(" ")
+        })
+        .replace("(sort Premises (Vec Fact))", "(constructor none () Fact)")
+        .replace(
+            "(Fact String String Premises)",
+            "(Fact String String Fact Fact Fact)",
+        )
+}
+
 fn end_to_end(case: &Case) {
-    let mut parts = [
-        [const { Vec::new() }; 3],
-        [const { Vec::new() }; 3],
-        [const { Vec::new() }; 3],
-    ];
-    let mut rows = [0; 3];
+    let mut parts: [[Vec<Duration>; 3]; 4] = Default::default();
+    let mut rows = [0; 4];
     for _ in 0..RUNS {
         let (commands, parse) = todays_slice(case);
         let t = Instant::now();
@@ -155,9 +168,18 @@ fn end_to_end(case: &Case) {
         }
         parts[0][2].push(t.elapsed());
         rows[0] = eg.num_tuples();
-        for (at, absence) in [(1, LATTICE), (2, SET)] {
+        let (prelude, design, lattice) = (
+            fixed_columns(PRELUDE),
+            fixed_columns(DESIGN),
+            fixed_columns(LATTICE),
+        );
+        for (at, modules) in [
+            (1, [PRELUDE, PHASE1, DESIGN, LATTICE]),
+            (2, [PRELUDE, PHASE1, DESIGN, SET]),
+            (3, [&prelude, PHASE1, &design, &lattice]),
+        ] {
             let t = Instant::now();
-            let mut w = World::new(&[PRELUDE, PHASE1, DESIGN, absence]).unwrap();
+            let mut w = World::new(&modules).unwrap();
             w.load(&case.request, &case.facts).unwrap();
             parts[at][0].push(t.elapsed());
             let t = Instant::now();
@@ -168,39 +190,29 @@ fn end_to_end(case: &Case) {
             .unwrap();
             parts[at][1].push(t.elapsed());
             let t = Instant::now();
-            for p in [
-                "Holds",
-                "Reaches",
-                "Obligation",
-                "UnmetObligation",
-                "Governs",
-            ] {
-                std::hint::black_box(w.facts(p));
-            }
-            w.eg.constructor_enodes("because", |r| {
-                drop(std::hint::black_box(r.children.to_vec()))
-            })
-            .unwrap();
+            // Every fact and every because row, decoded, as on today's side.
+            std::hint::black_box(w.decode());
             parts[at][2].push(t.elapsed());
             rows[at] = w.eg.num_tuples();
         }
     }
     println!("\n{} ({} facts)", case.name, case.facts.len());
     println!(
-        "  {:<34}{:>10}{:>11}{:>11}{:>10}{:>10}",
+        "  {:<40}{:>10}{:>11}{:>11}{:>10}{:>10}",
         "", "rows", "load", "saturate", "read", "total"
     );
     for (n, name) in [
         "today, this slice only",
-        "re-founded, lattice absence",
+        "re-founded, as written (Vec, lattice)",
         "re-founded, set absence",
+        "re-founded, fixed premise columns",
     ]
     .iter()
     .enumerate()
     {
         let p: Vec<f64> = parts[n].iter().map(|t| median(t.clone())).collect();
         println!(
-            "  {name:<34}{:>10}{:>8.1} ms{:>8.1} ms{:>7.1} ms{:>7.1} ms",
+            "  {name:<40}{:>10}{:>8.1} ms{:>8.1} ms{:>7.1} ms{:>7.1} ms",
             rows[n],
             p[0],
             p[1],
