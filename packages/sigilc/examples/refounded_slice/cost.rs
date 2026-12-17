@@ -123,7 +123,7 @@ fn todays_slice(case: &Case) -> (Vec<Command>, f64) {
 }
 
 /// The same laws with three premise columns, padded with `(none)`, for a Vec.
-fn fixed_columns(text: &str) -> String {
+pub fn fixed_columns(text: &str) -> String {
     let vector = regex::Regex::new(r"\(vec-of ([^()]*)\)").unwrap();
     vector
         .replace_all(text, |c: &regex::Captures| {
@@ -140,8 +140,8 @@ fn fixed_columns(text: &str) -> String {
 }
 
 fn end_to_end(case: &Case) {
-    let mut parts: [[Vec<Duration>; 3]; 4] = Default::default();
-    let mut rows = [0; 4];
+    let mut parts: [[Vec<Duration>; 3]; 5] = Default::default();
+    let mut rows = [0; 5];
     for _ in 0..RUNS {
         let (commands, parse) = todays_slice(case);
         let t = Instant::now();
@@ -168,15 +168,17 @@ fn end_to_end(case: &Case) {
         }
         parts[0][2].push(t.elapsed());
         rows[0] = eg.num_tuples();
-        let (prelude, design, lattice) = (
+        let (prelude, design, lattice, set) = (
             fixed_columns(PRELUDE),
             fixed_columns(DESIGN),
             fixed_columns(LATTICE),
+            fixed_columns(SET),
         );
         for (at, modules) in [
             (1, [PRELUDE, PHASE1, DESIGN, LATTICE]),
             (2, [PRELUDE, PHASE1, DESIGN, SET]),
             (3, [&prelude, PHASE1, &design, &lattice]),
+            (4, [&prelude, PHASE1, &design, &set]),
         ] {
             let t = Instant::now();
             let mut w = World::new(&modules).unwrap();
@@ -205,7 +207,8 @@ fn end_to_end(case: &Case) {
         "today, this slice only",
         "re-founded, as written (Vec, lattice)",
         "re-founded, set absence",
-        "re-founded, fixed premise columns",
+        "accepted: fixed columns, flag absence",
+        "re-founded, fixed columns, set absence",
     ]
     .iter()
     .enumerate()
@@ -219,6 +222,49 @@ fn end_to_end(case: &Case) {
             p[2],
             p.iter().sum::<f64>()
         );
+    }
+}
+
+/// The absence mechanisms alone, as obligations grow: nine in ten are kept.
+fn absence() {
+    const BASE: &str =
+        "(sort Fact) (constructor Obligation (String) Fact) (constructor Given (String) Fact)
+        (constructor Kept (String) Fact) (constructor Unmet (String) Fact) (ruleset c) (ruleset d)
+        (rule ((Obligation i) (Given i)) ((Kept i)) :ruleset c)";
+    const FLAG: &str = "(function kept? (String) bool :merge (or old new))
+        (rule ((Obligation i)) ((set (kept? i) false)) :ruleset c)
+        (rule ((Kept i)) ((set (kept? i) true)) :ruleset c)
+        (rule ((Obligation i) (= false (kept? i))) ((Unmet i)) :ruleset d)";
+    const ONE_SET: &str =
+        "(sort Ids (Set String)) (function all-kept () Ids :merge (set-union old new))
+        (set (all-kept) (set-empty))
+        (rule ((Kept i)) ((set (all-kept) (set-of i))) :ruleset c)
+        (rule ((Obligation i) (= k (all-kept)) (set-not-contains k i)) ((Unmet i)) :ruleset d)";
+    println!("\nreading absence, as obligations grow");
+    println!("  {:>12}{:>14}{:>14}", "obligations", "flag", "set");
+    for n in [200, 1000, 3000] {
+        let time = |laws: &str| {
+            let mut eg = EGraph::default();
+            eg.parse_and_run_program(None, &format!("{BASE}\n{laws}"))
+                .unwrap();
+            eg.update(|mut fs| {
+                for i in 0..n {
+                    fs.add("Obligation", format!("k{i}"))?;
+                    if i % 10 != 0 {
+                        fs.add("Given", format!("k{i}"))?;
+                    }
+                }
+                Ok(())
+            })
+            .unwrap();
+            let t = Instant::now();
+            for r in ["c", "d"] {
+                while eg.step_rules(r).unwrap().updated {}
+            }
+            t.elapsed()
+        };
+        let of = |laws: &str| median((0..RUNS).map(|_| time(laws)).collect());
+        println!("  {n:>12}{:>11.1} ms{:>11.1} ms", of(FLAG), of(ONE_SET));
     }
 }
 
@@ -252,6 +298,7 @@ pub fn run() {
         "one cycle through 60 components, 4 dependencies each",
         &cyclic,
     );
+    absence();
     end_to_end(&inputs::slotted());
     end_to_end(&inputs::graph(200, 1));
     end_to_end(&inputs::graph(200, 8));

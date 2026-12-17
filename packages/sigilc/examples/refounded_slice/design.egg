@@ -1,4 +1,8 @@
 ; PROTOTYPE, throwaway. The design law module, one vertical slice.
+;
+; Accepted 2026-12-17, with two choices: premises go in fixed columns (written here
+; as a Vec, which is slower), and absence is read from a flag (absence-lattice.egg;
+; the set in absence-set.egg is quadratic).
 
 ; ============================== family: holding ===============================
 

@@ -44,6 +44,20 @@ fn refounded(case: &Case, phase: &str, absence: &str) -> World {
     world
 }
 
+/// The form accepted on 2026-12-17: premises in fixed columns, absence by flag.
+/// design.egg keeps the Vec form the decision was made on.
+fn accepted(case: &Case, phase: &str) -> World {
+    let [prelude, design, flag] = [PRELUDE, DESIGN, LATTICE].map(cost::fixed_columns);
+    let mut world = World::new(&[&prelude, phase, &design, &flag]).expect("the laws load");
+    world
+        .load(&case.request, &case.facts)
+        .expect("the facts load");
+    world
+        .saturate(Limits::default())
+        .expect("the laws saturate");
+    world
+}
+
 fn today(case: &Case) -> BTreeMap<String, Rows> {
     let out =
         program::saturate(&case.request, &case.facts, Limits::default()).expect("today saturates");
@@ -177,6 +191,11 @@ fn diff() {
                 .into_iter()
                 .map(|l| format!("set absence: {l}")),
         );
+        lines.extend(
+            differences(&old, &accepted(case, PHASE1))
+                .into_iter()
+                .map(|l| format!("accepted form: {l}")),
+        );
         println!(
             "{:<52}{:>7}{:>8}{:>9}{:>7}  {}",
             case.name,
@@ -196,7 +215,12 @@ fn diff() {
     for seed in 0..2000 {
         let case = inputs::random(seed);
         let old = today(&case);
-        let lines = differences(&old, &refounded(&case, PHASE1, LATTICE));
+        let mut lines = differences(&old, &refounded(&case, PHASE1, LATTICE));
+        lines.extend(
+            differences(&old, &accepted(&case, PHASE1))
+                .into_iter()
+                .map(|l| format!("accepted form: {l}")),
+        );
         total += 1;
         rows += TABLES.iter().map(|(t, _)| old[*t].len()).sum::<usize>();
         busy += usize::from(
@@ -243,6 +267,11 @@ fn phase2() {
         );
         let name = case.names();
         let mut lines = Vec::new();
+        let chosen = accepted(case, PHASE2);
+        assert!(
+            TABLES.iter().all(|(_, p)| chosen.rows(p) == two.rows(p)),
+            "the accepted form agrees in phase 2"
+        );
         for (_, predicate) in TABLES {
             let (a, b) = (one.rows(predicate), two.rows(predicate));
             let (gone, new): (Vec<_>, Vec<_>) =
